@@ -1,0 +1,65 @@
+{
+ "startDate": "2025-02-01",
+ "names": "",
+ "heroTitle": "Nuestra Historia",
+ "heroSubtitle": "Cada segundo a tu lado se ha convertido en mi recuerdo favorito. Aquí tienes un resumen de lo que hemos construido.",
+ "songTitle": "",
+ "letterTitle": "Para ti, mi amor",
+ "letterDate": "Diciembre 2026",
+ "letterBody": "A veces las palabras se quedan cortas para agradecerte todo lo bonito que traes a mi vida. Desde que llegaste, los días simples se volvieron especiales y las risas se sienten mucho más sinceras.\n\nMe encanta cómo haces que cualquier plan, desde tomar un café en silencio hasta perdernos en un lugar nuevo, se sienta como el mejor sitio del mundo.",
+ "letterSign": "Cristian Colpas",
+ "quizQuestion": "¿Dónde fue nuestro primer viaje?",
+ "quizAnswer": "playa, mar",
+ "quizHint": "Pista: Revisa la segunda foto de la galería 😉",
+ "surpriseTitle": "Vale por una cita inolvidable",
+ "surpriseMessage": "Este fin de semana tú eliges el lugar, la comida y el plan. Yo me encargo de todo lo demás (y de llevarte tu postre favorito).\n\nCódigo válido: SIEMPRE-JUNTOS ❤️",
+ "photos": [
+  {
+   "title": "Nuestro primer café",
+   "date": "",
+   "image": "",
+   "emoji": "☕",
+   "color": "from-[#F9DCD6] to-[#E5989B]"
+  },
+  {
+   "title": "Atardecer en la playa",
+   "date": "",
+   "image": "",
+   "emoji": "🌅",
+   "color": "from-[#FDEBD0] to-[#D4A373]"
+  },
+  {
+   "title": "Noche de películas",
+   "date": "",
+   "image": "",
+   "emoji": "🎬",
+   "color": "from-[#E8DAEF] to-[#C39BD3]"
+  },
+  {
+   "title": "Caminata en el bosque",
+   "date": "",
+   "image": "",
+   "emoji": "🌿",
+   "color": "from-[#D4EFDF] to-[#7DCEA0]"
+  }
+ ],
+ "timeline": [
+  {
+   "date": "",
+   "title": "El día que nos conocimos",
+   "desc": "Entre nervios y sonrisas, una charla que iba a durar 20 minutos terminó convirtiéndose en horas."
+  },
+  {
+   "date": "",
+   "title": "Nuestra primera cita oficial",
+   "desc": "Esa cena en nuestro lugar favorito donde confirmamos que había una conexión muy especial."
+  },
+  {
+   "date": "",
+   "title": "Nuestro primer viaje juntos",
+   "desc": "Cantar a todo pulmón en el camino, probar comida nueva y guardar cientos de fotos en la galería."
+  }
+ ],
+ "audio": "",
+ "voice": ""
+}

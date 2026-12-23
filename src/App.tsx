@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { leerBorrador, guardarBorrador, borrarBorrador, aDataUrl, aBlobUrl, normalizar } from './datos';
 import { 
-  Heart, Edit3, Music, Play, Pause, Sparkles, Gift, Camera, 
-  Calendar, Clock, X, Plus, Trash2, Download, RefreshCw, ChevronRight, Check
+  Heart, Edit3, Play, Pause, X, Plus, Download
 } from 'lucide-react';
 
 interface PhotoItem {
@@ -35,50 +35,47 @@ interface AppData {
   surpriseMessage: string;
   photos: PhotoItem[];
   timeline: TimelineItem[];
+  audio: string; // data URL de la canción
+  voice: string; // data URL de la nota de voz
 }
 
-const DEFAULT_DATA: AppData = {
-  startDate: '2024-02-14',
-  names: 'Sofía & Mateo',
-  heroTitle: 'Nuestra Historia',
-  heroSubtitle: 'Cada segundo a tu lado se ha convertido en mi recuerdo favorito. Aquí tienes un resumen de lo que hemos construido.',
-  songTitle: 'Nuestra Canción · Artista',
-  letterTitle: 'Para ti, mi amor',
-  letterDate: 'Diciembre 2026',
-  letterBody: 'A veces las palabras se quedan cortas para agradecerte todo lo bonito que traes a mi vida. Desde que llegaste, los días simples se volvieron especiales y las risas se sienten mucho más sinceras.\n\nMe encanta cómo haces que cualquier plan —desde tomar un café en silencio hasta perdernos en un lugar nuevo— se sienta como el mejor sitio del mundo.',
-  letterSign: '— Quien más te quiere',
-  quizQuestion: '¿Dónde fue nuestro primer viaje?',
-  quizAnswer: 'playa',
-  quizHint: 'Pista: Revisa la segunda foto de la galería 😉',
-  surpriseTitle: 'Vale por una cita inolvidable',
-  surpriseMessage: 'Este fin de semana tú eliges el lugar, la comida y el plan. Yo me encargo de todo lo demás (y de llevarte tu postre favorito).\n\nCódigo válido: SIEMPRE-JUNTOS ❤️',
-  photos: [
-    { title: 'Nuestro primer café', date: '14 Feb 2024', image: '', emoji: '☕', color: 'from-[#F9DCD6] to-[#E5989B]' },
-    { title: 'Atardecer en la playa', date: '02 May 2024', image: '', emoji: '🌅', color: 'from-[#FDEBD0] to-[#D4A373]' },
-    { title: 'Noche de películas', date: '19 Jul 2024', image: '', emoji: '🎬', color: 'from-[#E8DAEF] to-[#C39BD3]' },
-    { title: 'Caminata en el bosque', date: '11 Oct 2024', image: '', emoji: '🌿', color: 'from-[#D4EFDF] to-[#7DCEA0]' }
-  ],
-  timeline: [
-    { date: '14 Feb 2024', title: 'El día que nos conocimos', desc: 'Entre nervios y sonrisas, una charla que iba a durar 20 minutos terminó convirtiéndose en horas.' },
-    { date: '03 Mar 2024', title: 'Nuestra primera cita oficial', desc: 'Esa cena en nuestro lugar favorito donde confirmamos que había una conexión muy especial.' },
-    { date: '12 Ago 2024', title: 'Nuestro primer viaje juntos', desc: 'Cantar a todo pulmón en el camino, probar comida nueva y guardar cientos de fotos en la galería.' }
-  ]
+const VACIO: AppData = {
+  startDate: '', names: '', heroTitle: 'Nuestra Historia', heroSubtitle: '', songTitle: '',
+  letterTitle: '', letterDate: '', letterBody: '', letterSign: '',
+  quizQuestion: '', quizAnswer: '', quizHint: '', surpriseTitle: '', surpriseMessage: '',
+  photos: [], timeline: [], audio: '', voice: ''
 };
 
-const STORAGE_KEY = 'regalo_qr_personalizado_v2';
+// El editor solo aparece si la dirección termina en ?editar=1
+const MODO_EDITOR = new URLSearchParams(window.location.search).get('editar') === '1';
 
 export default function App() {
-  const [appData, setAppData] = useState<AppData>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return { ...DEFAULT_DATA, ...JSON.parse(saved) };
-    } catch (e) {}
-    return DEFAULT_DATA;
-  });
+  const [appData, setAppData] = useState<AppData>(VACIO);
+  const dataRef = useRef<AppData>(VACIO);
+  const [carga, setCarga] = useState<'cargando' | 'lista' | 'error'>('cargando');
+
+  const aplicar = (d: AppData) => { dataRef.current = d; setAppData(d); };
+
+  // Todos ven public/regalo.json; en modo editor se retoma el borrador de este navegador
+  const cargarPublicado = async (): Promise<AppData> => {
+    const res = await fetch('/regalo.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('No se pudo cargar el regalo');
+    return { ...VACIO, ...(await res.json()) };
+  };
+  useEffect(() => {
+    (async () => {
+      try {
+        const borrador = MODO_EDITOR ? await leerBorrador<AppData>().catch(() => null) : null;
+        aplicar(borrador ? { ...VACIO, ...borrador } : await cargarPublicado());
+        setCarga('lista');
+      } catch { setCarga('error'); }
+    })();
+  }, []);
 
   const [isOpened, setIsOpened] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string>('');
+  const [voiceUrl, setVoiceUrl] = useState<string>('');
   const [audioProgress, setAudioProgress] = useState(0);
   const [audioCurrentTime, setAudioCurrentTime] = useState('0:00');
   const [audioStatus, setAudioStatus] = useState('');
@@ -97,29 +94,39 @@ export default function App() {
   // Editor drawer
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'general' | 'music' | 'photos' | 'timeline' | 'letter'>('general');
-  const [saveToast, setSaveToast] = useState(false);
+  const [saveToast, setSaveToast] = useState('');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Save data effect
   const saveData = (newData: AppData) => {
-    setAppData(newData);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
-      setSaveToast(true);
-      setTimeout(() => setSaveToast(false), 1400);
-    } catch (e) {
-      console.warn('Storage limit reached', e);
-    }
+    aplicar(newData);
+    guardarBorrador(newData)
+      .then(() => setSaveToast('✓ Guardado'))
+      .catch(() => setSaveToast('No se pudo guardar en este navegador'));
   };
+
+  useEffect(() => { setAudioUrl(aBlobUrl(appData.audio)); setIsPlaying(false); }, [appData.audio]);
+  useEffect(() => { setVoiceUrl(aBlobUrl(appData.voice)); }, [appData.voice]);
+
+  // Con el sobre cerrado no se puede bajar al contenido
+  useEffect(() => {
+    document.body.style.overflow = isOpened ? '' : 'hidden';
+    if (!isOpened) window.scrollTo(0, 0);
+  }, [isOpened]);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setActivePhotoIndex(null); };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
 
   // Timer effect
   useEffect(() => {
     const update = () => {
-      const start = new Date(`${appData.startDate || '2024-02-14'}T00:00:00`);
+      const start = new Date(`${appData.startDate}T00:00:00`);
       const now = new Date();
-      const diff = Math.max(0, now.getTime() - start.getTime());
+      const diff = Math.max(0, now.getTime() - start.getTime()) || 0;
 
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
@@ -157,12 +164,7 @@ export default function App() {
   };
 
   const toggleMusic = () => {
-    if (!audioUrl) {
-      setIsEditorOpen(true);
-      setActiveTab('music');
-      return;
-    }
-    if (!audioRef.current) return;
+    if (!audioUrl || !audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
       setIsPlaying(false);
@@ -171,19 +173,14 @@ export default function App() {
     }
   };
 
-  const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const subirAudio = (campo: 'audio' | 'voice') => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    const url = URL.createObjectURL(file);
-    setAudioUrl(url);
-    setAudioStatus(`✓ Cargada: ${file.name}`);
-    if (audioRef.current) {
-      audioRef.current.src = url;
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
-    }
-    const songName = file.name.replace(/\.[^/.]+$/, '');
-    saveData({ ...appData, songTitle: songName });
+    if (file.size > 10 * 1024 * 1024) { setAudioStatus('El audio pasa de 10 MB. Usa uno más liviano.'); return; }
+    const datos = await aDataUrl(file);
+    const extra = campo === 'audio' ? { songTitle: file.name.replace(/\.[^/.]+$/, '') } : {};
+    saveData({ ...dataRef.current, ...extra, [campo]: datos });
+    setAudioStatus(`✓ Cargado: ${file.name}`);
   };
 
   const formatSpanishDate = (isoDate: string) => {
@@ -196,9 +193,9 @@ export default function App() {
 
   const checkQuizAnswer = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUser = quizInput.trim().toLowerCase();
-    const cleanCorrect = (appData.quizAnswer || '').trim().toLowerCase();
-    if (cleanUser && (cleanUser === cleanCorrect || cleanUser.includes(cleanCorrect))) {
+    const dada = ` ${normalizar(quizInput)} `;
+    const validas = appData.quizAnswer.split(',').map(normalizar).filter(Boolean);
+    if (dada.trim() && validas.some(v => dada.includes(` ${v} `))) {
       setQuizUnlocked(true);
       launchConfetti();
     } else {
@@ -247,41 +244,30 @@ export default function App() {
     draw();
   };
 
-  const downloadReadyHTML = () => {
-    const htmlContent = `<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${appData.names} | Nuestra Historia</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script>window.__EMBEDDED_DATA__ = ${JSON.stringify(appData)};<\/script>
-</head>
-<body class="bg-[#FFF9F5] text-[#2D2424] font-sans">
-    <div style="text-align:center; padding: 60px 20px;">
-      <h1 style="font-family:'Playfair Display',serif; font-size: 2.5rem; color:#6E2634;">${appData.heroTitle}</h1>
-      <p style="font-size: 1.1rem; color:#666;">${appData.heroSubtitle}</p>
-      <p style="margin-top: 30px; font-weight: bold; color:#D4A373;">${appData.names}</p>
-    </div>
-</body>
-</html>`;
-    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+  const descargarRegalo = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(dataRef.current)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'regalo_especial.html';
+    a.download = 'regalo.json';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
   const tilts = ['-2deg', '1.8deg', '-1.2deg', '2deg', '-1.6deg', '1.2deg'];
   const dotColors = ['bg-burgundy', 'bg-gold', 'bg-rose-dusty', 'bg-charcoal'];
 
+  if (carga !== 'lista') {
+    return (
+      <div className="min-h-screen bg-[#FFF9F5] text-[#6E2634] font-serif text-xl flex items-center justify-center p-6 text-center">
+        {carga === 'cargando' ? 'Preparando tu regalo…' : 'No pudimos abrir el regalo. Revisa tu conexión y recarga la página.'}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FFF9F5] text-[#2D2424] selection:bg-[#F4DFDF] selection:text-[#2D2424] relative overflow-x-hidden font-sans">
       <canvas ref={canvasRef} className="fixed inset-0 w-full h-full pointer-events-none z-80" />
-      <audio ref={audioRef} loop preload="metadata" />
+      <audio ref={audioRef} src={audioUrl || undefined} loop preload="metadata" />
 
       {/* Floating background particles */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
@@ -313,13 +299,13 @@ export default function App() {
             <span>Ver sobre</span>
           </button>
         )}
-        <button
+        {MODO_EDITOR && <button
           onClick={() => setIsEditorOpen(true)}
           className="px-3.5 py-2 rounded-full bg-[#6E2634]/95 backdrop-blur-md text-[#FFF9F5] text-xs font-medium shadow-lg hover:bg-[#6E2634] transition flex items-center gap-1.5 cursor-pointer"
         >
           <Edit3 className="w-3.5 h-3.5" />
           <span>Editar / Personalizar</span>
-        </button>
+        </button>}
       </div>
 
       {/* 1. Intro Screen / Sealed Envelope */}
@@ -349,7 +335,7 @@ export default function App() {
           </div>
 
           <h1 className="font-serif text-3xl sm:text-4xl text-[#2D2424] mb-3 leading-tight">
-            Para <span className="italic text-[#6E2634]">{appData.names}</span>
+            Para <span className="italic text-[#6E2634]">{appData.names || 'alguien muy especial'}</span>
           </h1>
           <p className="text-sm text-[#2D2424]/65 mb-8 leading-relaxed">
             Preparé este pequeño rincón digital para guardar algunos de nuestros recuerdos favoritos.
@@ -367,6 +353,7 @@ export default function App() {
 
       {/* Main Content */}
       <main
+        inert={!isOpened}
         className={`relative z-10 max-w-2xl mx-auto px-5 pb-32 transition-opacity duration-700 ${
           isOpened ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
@@ -377,7 +364,8 @@ export default function App() {
             {formatSpanishDate(appData.startDate)}
           </span>
           <h1 className="font-serif text-4xl sm:text-5xl text-[#2D2424] font-bold tracking-tight mb-3">
-            Nuestra <span className="italic font-normal text-[#6E2634]">Historia</span>
+            {appData.heroTitle.split(' ').slice(0, -1).join(' ')}{' '}
+            <span className="italic font-normal text-[#6E2634]">{appData.heroTitle.split(' ').slice(-1)}</span>
           </h1>
           <p className="font-serif italic text-xl text-[#D4A373] mb-4">{appData.names}</p>
           <p className="text-sm sm:text-base text-[#2D2424]/70 max-w-md mx-auto leading-relaxed mb-10">
@@ -429,6 +417,12 @@ export default function App() {
               Con todo mi cariño,<br />
               <span className="text-[#2D2424] not-italic text-base font-medium">{appData.letterSign}</span>
             </p>
+            {voiceUrl && (
+              <div className="mt-6 pt-5 border-t border-[#EDE0D4]">
+                <p className="text-sm font-semibold text-[#6E2634] mb-3">Escucha mi nota de voz</p>
+                <audio src={voiceUrl} controls className="w-full" onPlay={() => { audioRef.current?.pause(); setIsPlaying(false); }} />
+              </div>
+            )}
           </div>
         </section>
 
@@ -533,12 +527,12 @@ export default function App() {
         </section>
 
         <footer className="text-center pt-4 pb-8 text-xs text-[#2D2424]/45">
-          Hecho con amor · Pulsa "Editar / Personalizar" para cambiar todo sin tocar código
+          Hecho con amor
         </footer>
       </main>
 
       {/* Floating Music Player Bar */}
-      <div
+      {audioUrl && <div
         className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md bg-[#2D2424]/95 text-[#FFF9F5] backdrop-blur-md rounded-2xl p-3 shadow-2xl border border-white/10 transition-all duration-500 ${
           isOpened ? 'translate-y-0 opacity-100' : 'translate-y-24 opacity-0'
         }`}
@@ -555,17 +549,16 @@ export default function App() {
             <div className="w-full h-1 bg-white/15 rounded-full mt-1.5 overflow-hidden">
               <div className="h-full bg-[#D96B6B] rounded-full transition-all duration-200" style={{ width: `${audioProgress}%` }}></div>
             </div>
-            {!audioUrl && <p className="text-[9px] text-[#FFF9F5]/50 truncate mt-0.5">Sube tu MP3 en "Editar / Personalizar"</p>}
           </div>
           <button
             onClick={toggleMusic}
-            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-[#FFF9F5] shrink-0 transition cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-[#FFF9F5] shrink-0 transition cursor-pointer"
             aria-label="Reproducir o pausar"
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Lightbox Modal */}
       {activePhotoIndex !== null && (
@@ -573,7 +566,8 @@ export default function App() {
           <div className="bg-white rounded-2xl p-4 pb-6 max-w-sm w-full shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button
               onClick={() => setActivePhotoIndex(null)}
-              className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-[#2D2424] text-white flex items-center justify-center shadow-lg hover:bg-[#6E2634] transition cursor-pointer"
+              className="absolute top-6 right-6 z-10 w-11 h-11 rounded-full bg-[#2D2424] text-white flex items-center justify-center shadow-lg hover:bg-[#6E2634] transition cursor-pointer"
+              aria-label="Cerrar"
             >
               <X className="w-4 h-4" />
             </button>
@@ -599,7 +593,7 @@ export default function App() {
             <div className="px-5 py-4 border-b border-[#EFE3D8] flex items-center justify-between bg-[#FFF9F5]">
               <div>
                 <h2 className="font-serif text-xl text-[#2D2424] font-semibold">✏️ Personalizar Regalo</h2>
-                <p className="text-[11px] text-[#2D2424]/60">Los cambios se guardan automáticamente</p>
+                <p className="text-[11px] text-[#2D2424]/60">Borrador en este navegador. Descárgalo para publicarlo</p>
               </div>
               <button
                 onClick={() => setIsEditorOpen(false)}
@@ -691,9 +685,11 @@ export default function App() {
                     <input
                       type="file"
                       accept="audio/*"
-                      onChange={handleAudioUpload}
+                      onChange={subirAudio('audio')}
                       className="block w-full text-xs text-[#2D2424]/70 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#6E2634] file:text-white hover:file:bg-[#B84E4E] cursor-pointer"
                     />
+                    <p className="text-xs font-semibold text-[#2D2424] pt-3">Nota de voz (opcional)</p>
+                    <input type="file" accept="audio/*" onChange={subirAudio('voice')} className="block w-full text-xs text-[#2D2424]/70 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#6E2634] file:text-white cursor-pointer" />
                     {audioStatus && <p className="text-[11px] text-[#6E2634] font-medium pt-1">{audioStatus}</p>}
                   </div>
                 </div>
@@ -747,17 +743,18 @@ export default function App() {
                                 const img = new Image();
                                 img.onload = () => {
                                   const canvas = document.createElement('canvas');
-                                  const max = 800;
+                                  const max = 1200;
                                   let w = img.width, h = img.height;
                                   if (w > h && w > max) { h = Math.round((h * max) / w); w = max; }
                                   else if (h > max) { w = Math.round((w * max) / h); h = max; }
                                   canvas.width = w; canvas.height = h;
                                   canvas.getContext('2d')?.drawImage(img, 0, 0, w, h);
                                   const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-                                  const updated = [...appData.photos];
-                                  updated[i].image = dataUrl;
-                                  saveData({ ...appData, photos: updated });
+                                  const updated = [...dataRef.current.photos];
+                                  updated[i] = { ...updated[i], image: dataUrl };
+                                  saveData({ ...dataRef.current, photos: updated });
                                 };
+                                img.onerror = () => setSaveToast('No pude leer esa foto. Usa JPG o PNG.');
                                 img.src = result;
                               };
                               reader.readAsDataURL(file);
@@ -770,7 +767,7 @@ export default function App() {
                           value={p.title}
                           onChange={e => {
                             const updated = [...appData.photos];
-                            updated[i].title = e.target.value;
+                            updated[i] = { ...updated[i], title: e.target.value };
                             saveData({ ...appData, photos: updated });
                           }}
                           placeholder="Título"
@@ -781,7 +778,7 @@ export default function App() {
                           value={p.date}
                           onChange={e => {
                             const updated = [...appData.photos];
-                            updated[i].date = e.target.value;
+                            updated[i] = { ...updated[i], date: e.target.value };
                             saveData({ ...appData, photos: updated });
                           }}
                           placeholder="Fecha"
@@ -829,7 +826,7 @@ export default function App() {
                           value={item.date}
                           onChange={e => {
                             const updated = [...appData.timeline];
-                            updated[i].date = e.target.value;
+                            updated[i] = { ...updated[i], date: e.target.value };
                             saveData({ ...appData, timeline: updated });
                           }}
                           placeholder="Fecha"
@@ -840,7 +837,7 @@ export default function App() {
                           value={item.title}
                           onChange={e => {
                             const updated = [...appData.timeline];
-                            updated[i].title = e.target.value;
+                            updated[i] = { ...updated[i], title: e.target.value };
                             saveData({ ...appData, timeline: updated });
                           }}
                           placeholder="Título"
@@ -851,7 +848,7 @@ export default function App() {
                           value={item.desc}
                           onChange={e => {
                             const updated = [...appData.timeline];
-                            updated[i].desc = e.target.value;
+                            updated[i] = { ...updated[i], desc: e.target.value };
                             saveData({ ...appData, timeline: updated });
                           }}
                           placeholder="Descripción..."
@@ -915,7 +912,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#2D2424]/80 mb-1">Respuesta correcta</label>
+                    <label className="block text-xs font-semibold text-[#2D2424]/80 mb-1">Respuestas correctas (separadas por coma)</label>
                     <input
                       type="text"
                       value={appData.quizAnswer}
@@ -957,24 +954,23 @@ export default function App() {
             {/* Drawer Footer */}
             <div className="p-4 border-t border-[#EFE3D8] bg-[#FFF9F5] space-y-2.5">
               <button
-                onClick={downloadReadyHTML}
+                onClick={descargarRegalo}
                 className="w-full py-3 px-4 rounded-xl bg-[#6E2634] text-white text-xs font-semibold shadow-md hover:bg-[#B84E4E] transition cursor-pointer flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                <span>Descargar versión lista para compartir</span>
+                <span>Descargar mi regalo (regalo.json)</span>
               </button>
               <div className="flex items-center justify-between gap-2 pt-1">
                 <button
                   onClick={() => {
-                    localStorage.removeItem(STORAGE_KEY);
-                    setAppData(DEFAULT_DATA);
+                    borrarBorrador().then(cargarPublicado).then(aplicar).catch(() => setSaveToast('No se pudo restaurar'));
                   }}
                   className="text-[11px] text-[#2D2424]/55 hover:text-[#B84E4E] underline cursor-pointer"
                 >
-                  Restaurar ejemplo
+                  Volver a lo publicado
                 </button>
                 <span className={`text-[11px] font-medium text-emerald-700 transition-opacity ${saveToast ? 'opacity-100' : 'opacity-0'}`}>
-                  ✓ Guardado
+                  {saveToast}
                 </span>
               </div>
             </div>

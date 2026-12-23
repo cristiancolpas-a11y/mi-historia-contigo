@@ -1,4 +1,14 @@
 @import "tailwindcss";
+/* Los degradados de las fotos vienen de regalo.json, Tailwind debe conocerlos */
+@source "../public/regalo.json";
+@source inline("from-[#F9DCD6] to-[#E5989B] to-[#D4A373]");
+
+@theme {
+  --color-burgundy: #6E2634;
+  --color-gold: #D4A373;
+  --color-rose-dusty: #D96B6B;
+  --color-charcoal: #2D2424;
+}
 
 @layer base {
   html {
@@ -67,4 +77,8 @@
 .editor-scroll::-webkit-scrollbar-thumb {
   background-color: #DFC4AE;
   border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
