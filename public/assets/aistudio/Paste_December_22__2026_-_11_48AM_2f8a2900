@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para Ti | Nuestra Historia</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FFF9F5',
+                        rose: {
+                            dusty: '#D96B6B',
+                            soft: '#F4DFDF',
+                            deep: '#B84E4E'
+                        },
+                        burgundy: '#6E2634',
+                        gold: '#D4A373',
+                        charcoal: '#2D2424'
+                    },
+                    fontFamily: {
+                        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html {
+            scroll-behavior: smooth;
+            background-color: #FFF9F5;
+            color: #2D2424;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
+        .paper-texture {
+            background-color: #FFFCFA;
+            background-image: radial-gradient(#E8D5C4 0.5px, transparent 0.5px);
+            background-size: 16px 16px;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0.8) rotate(0deg); opacity: 0; }
+            15% { opacity: 0.4; }
+            85% { opacity: 0.25; }
+            100% { transform: translateY(-10vh) scale(1.1) rotate(25deg); opacity: 0; }
+        }
+        .floating-particle {
+            position: fixed;
+            bottom: -20px;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatUp linear infinite;
+        }
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        @keyframes softPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(110, 38, 52, 0.4); }
+            50% { transform: scale(1.05); box-shadow: 0 0 0 14px rgba(110, 38, 52, 0); }
+        }
+        .seal-pulse {
+            animation: softPulse 2.4s infinite;
+        }
+        .polaroid-card {
+            transition: transform 0.35s ease, box-shadow 0.35s ease;
+        }
+        .polaroid-card:hover {
+            transform: rotate(0deg) scale(1.03) !important;
+            z-index: 10;
+        }
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spin-playing {
+            animation: spinSlow 6s linear infinite;
+        }
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 80;
+        }
+        #intro-screen {
+            transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #intro-screen.opened {
+            opacity: 0;
+            transform: scale(1.05);
+            pointer-events: none;
+        }
+        /* Scrollbar limpio para el panel editor */
+        .editor-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .editor-scroll::-webkit-scrollbar-thumb {
+            background-color: #DFC4AE;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-rose-soft selection:text-charcoal">
+
+    <!-- Canvas de confeti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Partículas flotantes de fondo -->
+    <div id="particles-container" aria-hidden="true"></div>
+
+    <!-- Elemento de audio real (hidden) -->
+    <audio id="bg-audio" loop preload="metadata"></audio>
+
+    <!-- ============================================================
+         BOTONES FLOTANTES DISCRETOS (ARRIBA DERECHA)
+    ============================================================= -->
+    <div id="floating-controls" class="fixed top-4 right-4 z-50 flex items-center gap-2">
+        <button onclick="showEnvelope()" id="btn-show-envelope" class="hidden px-3 py-2 rounded-full bg-white/85 backdrop-blur-md border border-[#E6D5C8] text-charcoal/80 text-xs font-medium shadow-sm hover:bg-white transition cursor-pointer" title="Volver a ver el sobre">
+            💌 Ver sobre
+        </button>
+        <button onclick="openEditor()" class="px-3.5 py-2 rounded-full bg-burgundy/95 backdrop-blur-md text-cream text-xs font-medium shadow-lg hover:bg-burgundy transition flex items-center gap-1.5 cursor-pointer">
+            <span>✏️</span>
+            <span>Editar / Personalizar</span>
+        </button>
+    </div>
+
+    <!-- ============================================================
+         1. PANTALLA DE BIENVENIDA (SOBRE SELLADO)
+    ============================================================= -->
+    <div id="intro-screen" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-cream px-6 text-center">
+        <div class="max-w-sm w-full">
+            <p class="text-xs uppercase tracking-[0.25em] text-gold font-semibold mb-4">Un detalle especial</p>
+            
+            <div class="relative mx-auto w-64 h-44 mb-8 flex items-center justify-center">
+                <div class="absolute inset-0 bg-[#F7ECE3] rounded-2xl shadow-xl border border-[#EAD7C7] overflow-hidden">
+                    <svg class="w-full h-full" viewBox="0 0 256 176" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M0 0L128 96L256 0" stroke="#DFC4AE" stroke-width="2" fill="#F2E2D5"/>
+                        <path d="M0 176L102 90M256 176L154 90" stroke="#E5CEBC" stroke-width="1.5"/>
+                    </svg>
+                </div>
+                <button onclick="openGift()" class="relative z-10 w-16 h-16 rounded-full bg-burgundy text-white shadow-lg flex items-center justify-center seal-pulse hover:bg-rose-deep transition-colors cursor-pointer" aria-label="Abrir sobre">
+                    <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal mb-3 leading-tight">
+                Para <span id="view-intro-names" class="italic text-burgundy">Sofía & Mateo</span>
+            </h1>
+            <p class="text-sm text-charcoal/65 mb-8 leading-relaxed">
+                Preparé este pequeño rincón digital para guardar algunos de nuestros recuerdos favoritos.
+            </p>
+
+            <button onclick="openGift()" class="w-full py-4 px-8 rounded-full bg-burgundy text-white font-medium shadow-lg shadow-burgundy/25 hover:bg-rose-deep active:scale-[0.98] transition-all cursor-pointer">
+                Abrir mi regalo 💌
+            </button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CONTENIDO PRINCIPAL DEL REGALO
+    ============================================================= -->
+    <main id="main-content" class="relative z-10 max-w-2xl mx-auto px-5 pb-32 opacity-0 transition-opacity duration-700">
+
+        <!-- ENCABEZADO + CONTADOR EN VIVO -->
+        <header class="pt-16 pb-12 text-center reveal">
+            <span id="view-date-badge" class="inline-block px-4 py-1.5 rounded-full bg-rose-soft/80 text-burgundy text-xs font-semibold tracking-widest uppercase mb-5">
+                Desde el 14 de Febrero, 2024
+            </span>
+            <h1 id="view-hero-title" class="font-serif text-4xl sm:text-5xl text-charcoal font-bold tracking-tight mb-3">
+                Nuestra <span class="italic font-normal text-burgundy">Historia</span>
+            </h1>
+            <p id="view-couple-names" class="font-serif italic text-xl text-gold mb-4">Sofía & Mateo</p>
+            <p id="view-hero-subtitle" class="text-sm sm:text-base text-charcoal/70 max-w-md mx-auto leading-relaxed mb-10">
+                Cada segundo a tu lado se ha convertido en mi recuerdo favorito. Aquí tienes un resumen de lo que hemos construido.
+            </p>
+
+            <!-- Contador -->
+            <div class="bg-white/85 backdrop-blur-sm border border-[#EBDCD0] rounded-3xl p-6 shadow-sm">
+                <p class="text-xs uppercase tracking-[0.2em] text-gold font-semibold mb-4">Tiempo compartiendo risas</p>
+                <div class="grid grid-cols-4 gap-2 sm:gap-4">
+                    <div class="bg-cream rounded-2xl py-3 px-2 border border-[#F0E4DA]">
+                        <span id="cnt-days" class="block font-serif text-2xl sm:text-3xl font-bold text-burgundy">0</span>
+                        <span class="text-[11px] text-charcoal/60 uppercase tracking-wider">Días</span>
+                    </div>
+                    <div class="bg-cream rounded-2xl py-3 px-2 border border-[#F0E4DA]">
+                        <span id="cnt-hours" class="block font-serif text-2xl sm:text-3xl font-bold text-charcoal">00</span>
+                        <span class="text-[11px] text-charcoal/60 uppercase tracking-wider">Horas</span>
+                    </div>
+                    <div class="bg-cream rounded-2xl py-3 px-2 border border-[#F0E4DA]">
+                        <span id="cnt-minutes" class="block font-serif text-2xl sm:text-3xl font-bold text-charcoal">00</span>
+                        <span class="text-[11px] text-charcoal/60 uppercase tracking-wider">Min</span>
+                    </div>
+                    <div class="bg-cream rounded-2xl py-3 px-2 border border-[#F0E4DA]">
+                        <span id="cnt-seconds" class="block font-serif text-2xl sm:text-3xl font-bold text-gold">00</span>
+                        <span class="text-[11px] text-charcoal/60 uppercase tracking-wider">Seg</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex items-center justify-center gap-3 my-4 text-gold/60 reveal">
+            <span class="h-px w-12 bg-gold/30"></span>
+            <span>✦</span>
+            <span class="h-px w-12 bg-gold/30"></span>
+        </div>
+
+        <!-- CARTA PERSONALIZADA -->
+        <section class="my-12 reveal">
+            <div class="paper-texture border border-[#E8D8CA] rounded-3xl p-7 sm:p-10 shadow-md relative overflow-hidden">
+                <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-soft via-burgundy/70 to-gold/70"></div>
+                <div class="flex items-center justify-between mb-6 gap-2">
+                    <h2 id="view-letter-title" class="font-serif text-2xl sm:text-3xl text-charcoal">Para ti, mi amor</h2>
+                    <span id="view-letter-date" class="text-xs text-charcoal/50 italic shrink-0">Hoy</span>
+                </div>
+                <div id="view-letter-body" class="space-y-4 text-sm sm:text-[15px] leading-relaxed text-charcoal/85 whitespace-pre-line"></div>
+                <p class="font-serif italic text-lg text-burgundy pt-5">
+                    Con todo mi cariño,<br>
+                    <span id="view-letter-sign" class="text-charcoal not-italic text-base font-medium">— Quien más te quiere</span>
+                </p>
+            </div>
+        </section>
+
+        <!-- GALERÍA DE FOTOS POLAROID -->
+        <section class="my-16 reveal">
+            <div class="text-center mb-10">
+                <p class="text-xs uppercase tracking-[0.2em] text-gold font-semibold mb-2">Nuestros momentos</p>
+                <h2 class="font-serif text-3xl text-charcoal">Galería de Recuerdos</h2>
+                <p class="text-xs text-charcoal/55 mt-2">Toca cualquier foto para verla más de cerca</p>
+            </div>
+            <div id="view-photos-grid" class="grid grid-cols-2 gap-4 sm:gap-6"></div>
+        </section>
+
+        <!-- LÍNEA DEL TIEMPO -->
+        <section class="my-16 reveal">
+            <div class="text-center mb-10">
+                <p class="text-xs uppercase tracking-[0.2em] text-gold font-semibold mb-2">Paso a paso</p>
+                <h2 class="font-serif text-3xl text-charcoal">Nuestra Línea del Tiempo</h2>
+            </div>
+            <div id="view-timeline-list" class="relative pl-7 sm:pl-9 border-l-2 border-[#E9D6C8] space-y-8 ml-3"></div>
+        </section>
+
+        <!-- SORPRESA FINAL INTERACTIVA -->
+        <section class="my-16 reveal">
+            <div class="bg-gradient-to-b from-[#FFF3EC] to-[#F9E6E2] border border-[#EBCBC3] rounded-3xl p-7 sm:p-9 text-center shadow-md">
+                <div id="quiz-locked-content">
+                    <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl">🎁</div>
+                    <p class="text-xs uppercase tracking-[0.2em] text-burgundy font-semibold mb-2">Sorpresa Final</p>
+                    <h2 class="font-serif text-2xl sm:text-3xl text-charcoal mb-3">Desbloquea tu regalo</h2>
+                    <p class="text-sm text-charcoal/75 mb-6 max-w-sm mx-auto">
+                        Responde la pregunta secreta para revelar el mensaje escondido:
+                    </p>
+                    <div class="bg-white/85 rounded-2xl p-5 border border-[#F0DDD7]">
+                        <p id="view-quiz-question" class="font-serif text-lg text-charcoal mb-4"></p>
+                        <form onsubmit="checkQuizAnswer(event)" class="space-y-3">
+                            <input id="quiz-user-input" type="text" placeholder="Escribe tu respuesta aquí..." class="w-full px-4 py-3 rounded-xl bg-cream border border-[#E6D5C8] text-sm text-center focus:outline-none focus:border-burgundy transition">
+                            <button type="submit" class="w-full py-3 px-6 rounded-xl bg-burgundy text-white text-sm font-medium hover:bg-rose-deep transition cursor-pointer">
+                                Desbloquear sorpresa ✨
+                            </button>
+                        </form>
+                        <p id="quiz-feedback" class="text-xs text-rose-deep font-medium mt-3 hidden"></p>
+                    </div>
+                    <p id="view-quiz-hint" class="text-[11px] text-charcoal/50 italic mt-3"></p>
+                </div>
+
+                <div id="quiz-unlocked-content" class="hidden py-2">
+                    <div class="text-5xl mb-4">🎉</div>
+                    <p class="text-xs uppercase tracking-[0.2em] text-gold font-semibold mb-2">¡Lo desbloqueaste!</p>
+                    <h3 id="view-surprise-title" class="font-serif text-2xl sm:text-3xl text-charcoal mb-4"></h3>
+                    <p id="view-surprise-message" class="text-sm sm:text-base text-charcoal/80 leading-relaxed max-w-md mx-auto mb-6 whitespace-pre-line"></p>
+                    <button onclick="launchConfetti()" class="px-5 py-2.5 rounded-full bg-white border border-[#EBD2C8] text-xs font-semibold text-burgundy shadow-sm hover:bg-rose-soft/30 cursor-pointer">
+                        ¡Celebrar otra vez! 🎊
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="text-center pt-4 pb-8 text-xs text-charcoal/45">
+            Hecho con amor · Pulsa "Editar / Personalizar" para cambiar todo sin tocar código
+        </footer>
+    </main>
+
+    <!-- ============================================================
+         REPRODUCTOR FLOTANTE DE MÚSICA
+    ============================================================= -->
+    <div id="music-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md bg-charcoal/95 text-cream backdrop-blur-md rounded-2xl p-3 shadow-2xl border border-white/10 transition-all duration-500 translate-y-24 opacity-0">
+        <div class="flex items-center gap-3">
+            <div id="vinyl-disc" class="w-10 h-10 rounded-full bg-gradient-to-tr from-burgundy via-rose-dusty to-gold flex items-center justify-center shrink-0">
+                <div class="w-3 h-3 rounded-full bg-charcoal border border-cream/40"></div>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <p id="view-song-label" class="text-xs font-semibold truncate">Nuestra Canción</p>
+                    <span id="music-time" class="text-[10px] text-cream/60 font-mono shrink-0">0:00</span>
+                </div>
+                <div class="w-full h-1 bg-white/15 rounded-full mt-1.5 overflow-hidden">
+                    <div id="music-progress" class="h-full bg-rose-dusty w-0 rounded-full transition-all duration-200"></div>
+                </div>
+                <p id="music-hint" class="text-[9px] text-cream/50 truncate mt-0.5 hidden">Sube tu MP3 en "Editar / Personalizar"</p>
+            </div>
+            <button onclick="toggleMusic()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-cream shrink-0 transition cursor-pointer" aria-label="Reproducir o pausar">
+                <svg id="music-play-icon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="music-pause-icon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL LIGHTBOX PARA FOTOS POLAROID
+    ============================================================= -->
+    <div id="lightbox-modal" onclick="closeLightbox()" class="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm hidden items-center justify-center p-5">
+        <div class="bg-white rounded-2xl p-4 pb-6 max-w-sm w-full shadow-2xl relative" onclick="event.stopPropagation()">
+            <button onclick="closeLightbox()" class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-charcoal text-white flex items-center justify-center shadow-lg hover:bg-burgundy transition cursor-pointer">✕</button>
+            <div id="lightbox-media" class="aspect-square rounded-xl overflow-hidden flex items-center justify-center mb-4 bg-cream"></div>
+            <p id="lightbox-date" class="text-[11px] uppercase tracking-widest text-gold font-semibold"></p>
+            <h3 id="lightbox-title" class="font-serif text-xl text-charcoal mt-1"></h3>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         PANEL EDITOR VISUAL (MODAL LATERAL / DRAWER)
+    ============================================================= -->
+    <div id="editor-backdrop" onclick="closeEditor()" class="fixed inset-0 z-60 bg-charcoal/50 backdrop-blur-xs hidden transition-opacity"></div>
+    <aside id="editor-drawer" class="fixed top-0 right-0 bottom-0 z-70 w-full max-w-md bg-white shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Cabecera del Editor -->
+        <div class="px-5 py-4 border-b border-[#EFE3D8] flex items-center justify-between bg-cream">
+            <div>
+                <h2 class="font-serif text-xl text-charcoal font-semibold">✏️ Personalizar Regalo</h2>
+                <p class="text-[11px] text-charcoal/60">Los cambios se guardan en este navegador</p>
+            </div>
+            <button onclick="closeEditor()" class="w-8 h-8 rounded-full bg-white border border-[#E6D5C8] flex items-center justify-center text-charcoal hover:bg-rose-soft/50 cursor-pointer">✕</button>
+        </div>
+
+        <!-- Pestañas -->
+        <div class="flex border-b border-[#EFE3D8] bg-cream/60 text-xs font-medium overflow-x-auto px-2 pt-2 gap-1">
+            <button onclick="switchTab('general')" id="tab-general" class="editor-tab px-3 py-2 rounded-t-lg bg-white text-burgundy border border-b-0 border-[#EFE3D8] whitespace-nowrap cursor-pointer">General</button>
+            <button onclick="switchTab('music')" id="tab-music" class="editor-tab px-3 py-2 rounded-t-lg text-charcoal/65 hover:text-charcoal whitespace-nowrap cursor-pointer">Canción</button>
+            <button onclick="switchTab('photos')" id="tab-photos" class="editor-tab px-3 py-2 rounded-t-lg text-charcoal/65 hover:text-charcoal whitespace-nowrap cursor-pointer">Fotos</button>
+            <button onclick="switchTab('timeline')" id="tab-timeline" class="editor-tab px-3 py-2 rounded-t-lg text-charcoal/65 hover:text-charcoal whitespace-nowrap cursor-pointer">Línea Tiempo</button>
+            <button onclick="switchTab('letter')" id="tab-letter" class="editor-tab px-3 py-2 rounded-t-lg text-charcoal/65 hover:text-charcoal whitespace-nowrap cursor-pointer">Carta & Sorpresa</button>
+        </div>
+
+        <!-- Cuerpo desplazable del Editor -->
+        <div class="flex-1 overflow-y-auto editor-scroll p-5 space-y-5">
+            <!-- TAB 1: GENERAL / FECHA -->
+            <div id="panel-general" class="editor-panel space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Fecha especial (Contador en vivo)</label>
+                    <input id="inp-date" type="date" oninput="updateField('startDate', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Nombres (ej. Sofía & Mateo)</label>
+                    <input id="inp-names" type="text" oninput="updateField('names', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Título principal</label>
+                    <input id="inp-title" type="text" oninput="updateField('heroTitle', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Subtítulo / dedicatoria corta</label>
+                    <textarea id="inp-subtitle" rows="3" oninput="updateField('heroSubtitle', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy"></textarea>
+                </div>
+            </div>
+
+            <!-- TAB 2: CANCIÓN -->
+            <div id="panel-music" class="editor-panel hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Título y artista de nuestra canción</label>
+                    <input id="inp-song-title" type="text" placeholder="Ej. Perfect - Ed Sheeran" oninput="updateField('songTitle', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div class="p-4 rounded-2xl bg-cream border border-dashed border-gold/70 text-center space-y-2">
+                    <p class="text-xs font-semibold text-charcoal">Subir archivo MP3 / Audio</p>
+                    <p class="text-[11px] text-charcoal/60">Elige una canción desde tu móvil o PC.</p>
+                    <input id="inp-audio-file" type="file" accept="audio/*" onchange="handleAudioUpload(event)" class="block w-full text-xs text-charcoal/70 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-burgundy file:text-white hover:file:bg-rose-deep cursor-pointer">
+                    <p id="audio-status" class="text-[11px] text-burgundy font-medium pt-1"></p>
+                </div>
+                <p class="text-[11px] text-charcoal/55 leading-relaxed">
+                    Nota: Los archivos de audio muy pesados no se guardan dentro del navegador por límites de memoria, pero al descargar la versión lista para compartir te recomendamos usar una canción ligera (menos de 4 MB) o enlazarla.
+                </p>
+            </div>
+
+            <!-- TAB 3: FOTOS POLAROID -->
+            <div id="panel-photos" class="editor-panel hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-charcoal/80">Tus fotos Polaroid</p>
+                    <button onclick="addPhoto()" class="px-3 py-1.5 rounded-full bg-burgundy text-white text-xs font-medium hover:bg-rose-deep cursor-pointer">+ Agregar foto</button>
+                </div>
+                <div id="editor-photos-list" class="space-y-4"></div>
+            </div>
+
+            <!-- TAB 4: LÍNEA DEL TIEMPO -->
+            <div id="panel-timeline" class="editor-panel hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-charcoal/80">Hitos de la historia</p>
+                    <button onclick="addTimelineItem()" class="px-3 py-1.5 rounded-full bg-burgundy text-white text-xs font-medium hover:bg-rose-deep cursor-pointer">+ Agregar evento</button>
+                </div>
+                <div id="editor-timeline-list" class="space-y-4"></div>
+            </div>
+
+            <!-- TAB 5: CARTA Y SORPRESA -->
+            <div id="panel-letter" class="editor-panel hidden space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gold">Carta</h3>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Encabezado de la carta</label>
+                    <input id="inp-letter-title" type="text" oninput="updateField('letterTitle', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Fecha / lugar</label>
+                    <input id="inp-letter-date" type="text" oninput="updateField('letterDate', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Mensaje de la carta</label>
+                    <textarea id="inp-letter-body" rows="5" oninput="updateField('letterBody', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Firma</label>
+                    <input id="inp-letter-sign" type="text" oninput="updateField('letterSign', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+
+                <hr class="border-[#EFE3D8] my-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gold">Sorpresa Final</h3>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Pregunta secreta</label>
+                    <input id="inp-quiz-q" type="text" oninput="updateField('quizQuestion', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Respuesta correcta (sin importar mayúsculas)</label>
+                    <input id="inp-quiz-a" type="text" oninput="updateField('quizAnswer', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Pista opcional</label>
+                    <input id="inp-quiz-hint" type="text" oninput="updateField('quizHint', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Título de la sorpresa desbloqueada</label>
+                    <input id="inp-surprise-t" type="text" oninput="updateField('surpriseTitle', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal/80 mb-1">Mensaje secreto</label>
+                    <textarea id="inp-surprise-m" rows="3" oninput="updateField('surpriseMessage', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-cream/50 text-sm focus:outline-none focus:border-burgundy"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pie del Editor: Guardar / Descargar / Reset -->
+        <div class="p-4 border-t border-[#EFE3D8] bg-cream space-y-2.5">
+            <p class="text-[11px] text-charcoal/60 leading-snug">
+                Para enviarlo por QR o subirlo a Netlify Drop, descarga el archivo con todos tus cambios integrados:
+            </p>
+            <button onclick="downloadReadyHTML()" class="w-full py-3 px-4 rounded-xl bg-burgundy text-white text-xs font-semibold shadow-md hover:bg-rose-deep transition cursor-pointer">
+                💾 Descargar versión lista para compartir
+            </button>
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <button onclick="resetToDefault()" class="text-[11px] text-charcoal/55 hover:text-rose-deep underline cursor-pointer">Restaurar ejemplo</button>
+                <span id="save-toast" class="text-[11px] font-medium text-emerald-700 opacity-0 transition-opacity">✓ Guardado</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ============================================================
+         DATOS Y LÓGICA JAVASCRIPT
+    ============================================================= -->
+    <script id="app-data-script">
+        const STORAGE_KEY = 'regalo_qr_personalizado_v2';
+
+        const DEFAULT_DATA = {
+            startDate: '2024-02-14',
+            names: 'Sofía & Mateo',
+            heroTitle: 'Nuestra Historia',
+            heroSubtitle: 'Cada segundo a tu lado se ha convertido en mi recuerdo favorito. Aquí tienes un resumen de lo que hemos construido.',
+            songTitle: 'Nuestra Canción · Artista',
+            letterTitle: 'Para ti, mi amor',
+            letterDate: 'Diciembre 2026',
+            letterBody: 'A veces las palabras se quedan cortas para agradecerte todo lo bonito que traes a mi vida. Desde que llegaste, los días simples se volvieron especiales y las risas se sienten mucho más sinceras.\n\nMe encanta cómo haces que cualquier plan —desde tomar un café en silencio hasta perdernos en un lugar nuevo— se sienta como el mejor sitio del mundo.',
+            letterSign: '— Quien más te quiere',
+            quizQuestion: '¿Dónde fue nuestro primer viaje?',
+            quizAnswer: 'playa',
+            quizHint: 'Pista: Revisa la segunda foto de la galería 😉',
+            surpriseTitle: 'Vale por una cita inolvidable',
+            surpriseMessage: 'Este fin de semana tú eliges el lugar, la comida y el plan. Yo me encargo de todo lo demás (y de llevarte tu postre favorito).\n\nCódigo válido: SIEMPRE-JUNTOS ❤️',
+            photos: [
+                { title: 'Nuestro primer café', date: '14 Feb 2024', image: '', emoji: '☕', color: 'from-[#F9DCD6] to-[#E5989B]' },
+                { title: 'Atardecer en la playa', date: '02 May 2024', image: '', emoji: '🌅', color: 'from-[#FDEBD0] to-[#D4A373]' },
+                { title: 'Noche de películas', date: '19 Jul 2024', image: '', emoji: '🎬', color: 'from-[#E8DAEF] to-[#C39BD3]' },
+                { title: 'Caminata en el bosque', date: '11 Oct 2024', image: '', emoji: '🌿', color: 'from-[#D4EFDF] to-[#7DCEA0]' }
+            ],
+            timeline: [
+                { date: '14 Feb 2024', title: 'El día que nos conocimos', desc: 'Entre nervios y sonrisas, una charla que iba a durar 20 minutos terminó convirtiéndose en horas.' },
+                { date: '03 Mar 2024', title: 'Nuestra primera cita oficial', desc: 'Esa cena en nuestro lugar favorito donde confirmamos que había una conexión muy especial.' },
+                { date: '12 Ago 2024', title: 'Nuestro primer viaje juntos', desc: 'Cantar a todo pulmón en el camino, probar comida nueva y guardar cientos de fotos en la galería.' }
+            ]
+        };
+
+        let appData = loadData();
+        let currentAudioUrl = '';
+
+        function loadData() {
+            // Si el HTML descargado ya trae datos incrustados, los prioriza
+            if (window.__EMBEDDED_DATA__) {
+                return JSON.parse(JSON.stringify(window.__EMBEDDED_DATA__));
+            }
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) return { ...DEFAULT_DATA, ...JSON.parse(saved) };
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                const toast = document.getElementById('save-toast');
+                if (toast) {
+                    toast.classList.remove('opacity-0');
+                    clearTimeout(window._toastTimer);
+                    window._toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 1400);
+                }
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage (quizá una imagen es muy grande).', e);
+            }
+        }
+
+        function formatSpanishDate(isoDate) {
+            if (!isoDate) return '';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            return `Desde el ${parseInt(parts[2], 10)} de ${months[parseInt(parts[1], 10) - 1]}, ${parts[0]}`;
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+        }
+
+        /* ============================================================
+           RENDERIZAR LA VISTA DEL REGALO
+        ============================================================= */
+        function renderAll() {
+            document.getElementById('view-intro-names').textContent = appData.names;
+            document.getElementById('view-couple-names').textContent = appData.names;
+            document.getElementById('view-date-badge').textContent = formatSpanishDate(appData.startDate);
+            document.getElementById('view-hero-title').textContent = appData.heroTitle;
+            document.getElementById('view-hero-subtitle').textContent = appData.heroSubtitle;
+            document.getElementById('view-song-label').textContent = appData.songTitle || 'Nuestra Canción';
+
+            document.getElementById('view-letter-title').textContent = appData.letterTitle;
+            document.getElementById('view-letter-date').textContent = appData.letterDate;
+            document.getElementById('view-letter-body').textContent = appData.letterBody;
+            document.getElementById('view-letter-sign').textContent = appData.letterSign;
+
+            document.getElementById('view-quiz-question').textContent = appData.quizQuestion;
+            document.getElementById('view-quiz-hint').textContent = appData.quizHint;
+            document.getElementById('view-surprise-title').textContent = appData.surpriseTitle;
+            document.getElementById('view-surprise-message').textContent = appData.surpriseMessage;
+
+            // Mostrar aviso en el reproductor si no hay audio cargado
+            const hint = document.getElementById('music-hint');
+            if (!currentAudioUrl) hint.classList.remove('hidden');
+            else hint.classList.add('hidden');
+
+            // Renderizar galería de Polaroids
+            const photosGrid = document.getElementById('view-photos-grid');
+            const tilts = ['-2deg', '1.8deg', '-1.2deg', '2deg', '-1.6deg', '1.2deg'];
+            photosGrid.innerHTML = appData.photos.map((p, i) => `
+                <button onclick="openLightbox(${i})" style="transform: rotate(${tilts[i % tilts.length]})" class="polaroid-card bg-white p-2.5 pb-5 sm:p-3 sm:pb-6 rounded-xl shadow-md border border-[#F0E4DA] text-left cursor-pointer">
+                    <div class="aspect-square rounded-lg bg-gradient-to-br ${p.color || 'from-[#F9DCD6] to-[#E5989B]'} flex items-center justify-center overflow-hidden">
+                        ${p.image
+                            ? `<img src="${p.image}" alt="${escapeHTML(p.title)}" class="w-full h-full object-cover">`
+                            : `<span class="text-5xl drop-shadow-sm">${p.emoji || '❤️'}</span>`
+                        }
+                    </div>
+                    <p class="font-serif text-sm text-charcoal mt-3 leading-snug truncate">${escapeHTML(p.title)}</p>
+                    <p class="text-[10px] text-charcoal/50 mt-0.5">${escapeHTML(p.date)}</p>
+                </button>
+            `).join('');
+
+            // Renderizar línea del tiempo
+            const tlList = document.getElementById('view-timeline-list');
+            const dotColors = ['bg-burgundy', 'bg-gold', 'bg-rose-dusty', 'bg-charcoal'];
+            tlList.innerHTML = appData.timeline.map((item, i) => `
+                <div class="relative">
+                    <span class="absolute -left-[37px] sm:-left-[45px] top-1 w-4 h-4 rounded-full ${dotColors[i % dotColors.length]} ring-4 ring-cream"></span>
+                    <div class="bg-white/90 border border-[#EDE0D4] rounded-2xl p-5 shadow-sm">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-burgundy">${escapeHTML(item.date)}</span>
+                        <h3 class="font-serif text-lg text-charcoal mt-1">${escapeHTML(item.title)}</h3>
+                        <p class="text-sm text-charcoal/70 mt-1.5 leading-relaxed">${escapeHTML(item.desc)}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            updateCounter();
+        }
+
+        /* ============================================================
+           CONTADOR EN VIVO
+        ============================================================= */
+        function updateCounter() {
+            const start = new Date((appData.startDate || '2024-02-14') + 'T00:00:00');
+            const now = new Date();
+            const diff = Math.max(0, now - start);
+
+            document.getElementById('cnt-days').textContent = Math.floor(diff / (1000 * 60 * 60 * 24));
+            document.getElementById('cnt-hours').textContent = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+            document.getElementById('cnt-minutes').textContent = String(Math.floor((diff / (1000 * 60)) % 60)).padStart(2, '0');
+            document.getElementById('cnt-seconds').textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+        }
+
+        /* ============================================================
+           SOBRE DE BIENVENIDA
+        ============================================================= */
+        function openGift() {
+            const intro = document.getElementById('intro-screen');
+            const main = document.getElementById('main-content');
+            const musicBar = document.getElementById('music-bar');
+            const btnEnv = document.getElementById('btn-show-envelope');
+
+            intro.classList.add('opened');
+            main.classList.remove('opacity-0');
+            btnEnv.classList.remove('hidden');
+
+            setTimeout(() => {
+                intro.style.display = 'none';
+                musicBar.classList.remove('translate-y-24', 'opacity-0');
+                revealOnScroll();
+            }, 550);
+
+            if (currentAudioUrl) {
+                const audio = document.getElementById('bg-audio');
+                audio.play().catch(() => {});
+                setMusicUI(true);
+            }
+        }
+
+        function showEnvelope() {
+            const intro = document.getElementById('intro-screen');
+            const btnEnv = document.getElementById('btn-show-envelope');
+            intro.style.display = 'flex';
+            btnEnv.classList.add('hidden');
+            setTimeout(() => intro.classList.remove('opened'), 20);
+        }
+
+        /* ============================================================
+           AUDIO REAL (MP3 SUBIDO)
+        ============================================================= */
+        function handleAudioUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+            currentAudioUrl = URL.createObjectURL(file);
+
+            const audio = document.getElementById('bg-audio');
+            audio.src = currentAudioUrl;
+            audio.play().then(() => setMusicUI(true)).catch(() => setMusicUI(false));
+
+            document.getElementById('audio-status').textContent = `✓ Cargada: ${file.name}`;
+            if (!appData.songTitle || appData.songTitle === DEFAULT_DATA.songTitle) {
+                appData.songTitle = file.name.replace(/\.[^/.]+$/, '');
+                document.getElementById('inp-song-title').value = appData.songTitle;
+                saveData();
+            }
+            renderAll();
+        }
+
+        function toggleMusic() {
+            const audio = document.getElementById('bg-audio');
+            if (!currentAudioUrl) {
+                openEditor();
+                switchTab('music');
+                return;
+            }
+            if (audio.paused) {
+                audio.play().catch(() => {});
+                setMusicUI(true);
+            } else {
+                audio.pause();
+                setMusicUI(false);
+            }
+        }
+
+        function setMusicUI(playing) {
+            document.getElementById('music-play-icon').classList.toggle('hidden', playing);
+            document.getElementById('music-pause-icon').classList.toggle('hidden', !playing);
+            document.getElementById('vinyl-disc').classList.toggle('spin-playing', playing);
+        }
+
+        /* ============================================================
+           LIGHTBOX
+        ============================================================= */
+        function openLightbox(index) {
+            const p = appData.photos[index];
+            const media = document.getElementById('lightbox-media');
+            media.innerHTML = p.image
+                ? `<img src="${p.image}" class="w-full h-full object-cover">`
+                : `<div class="w-full h-full bg-gradient-to-br ${p.color || 'from-[#F9DCD6] to-[#E5989B]'} flex items-center justify-center text-7xl">${p.emoji || '❤️'}</div>`;
+            document.getElementById('lightbox-date').textContent = p.date;
+            document.getElementById('lightbox-title').textContent = p.title;
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+            document.getElementById('lightbox-modal').classList.add('flex');
+        }
+        function closeLightbox() {
+            document.getElementById('lightbox-modal').classList.add('hidden');
+            document.getElementById('lightbox-modal').classList.remove('flex');
+        }
+
+        /* ============================================================
+           SORPRESA FINAL / CONFETI
+        ============================================================= */
+        function checkQuizAnswer(e) {
+            e.preventDefault();
+            const userVal = document.getElementById('quiz-user-input').value.trim().toLowerCase();
+            const correctVal = (appData.quizAnswer || '').trim().toLowerCase();
+            const feedback = document.getElementById('quiz-feedback');
+
+            if (userVal && (userVal === correctVal || userVal.includes(correctVal))) {
+                document.getElementById('quiz-locked-content').classList.add('hidden');
+                document.getElementById('quiz-unlocked-content').classList.remove('hidden');
+                launchConfetti();
+            } else {
+                feedback.textContent = 'Casi... ¡inténtalo de nuevo! Revisa la pista abajo.';
+                feedback.classList.remove('hidden');
+            }
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const colors = ['#6E2634', '#D96B6B', '#D4A373', '#F4DFDF', '#E8A87C'];
+            const pieces = Array.from({ length: 120 }, () => ({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * 140,
+                w: 6 + Math.random() * 6,
+                h: 6 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 4,
+                vy: 3 + Math.random() * 4,
+                rot: Math.random() * 360,
+                vRot: (Math.random() - 0.5) * 8
+            }));
+            let frame = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx; p.y += p.vy; p.rot += p.vRot;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                if (++frame < 160) requestAnimationFrame(draw);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            draw();
+        }
+
+        /* ============================================================
+           PANEL EDITOR VISUAL
+        ============================================================= */
+        function openEditor() {
+            syncEditorInputs();
+            document.getElementById('editor-backdrop').classList.remove('hidden');
+            document.getElementById('editor-drawer').classList.remove('translate-x-full');
+        }
+        function closeEditor() {
+            document.getElementById('editor-backdrop').classList.add('hidden');
+            document.getElementById('editor-drawer').classList.add('translate-x-full');
+        }
+        function switchTab(tab) {
+            document.querySelectorAll('.editor-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('panel-' + tab).classList.remove('hidden');
+            document.querySelectorAll('.editor-tab').forEach(t => {
+                t.classList.remove('bg-white', 'text-burgundy', 'border', 'border-b-0', 'border-[#EFE3D8]');
+                t.classList.add('text-charcoal/65');
+            });
+            const active = document.getElementById('tab-' + tab);
+            active.classList.add('bg-white', 'text-burgundy', 'border', 'border-b-0', 'border-[#EFE3D8]');
+            active.classList.remove('text-charcoal/65');
+        }
+
+        function syncEditorInputs() {
+            document.getElementById('inp-date').value = appData.startDate;
+            document.getElementById('inp-names').value = appData.names;
+            document.getElementById('inp-title').value = appData.heroTitle;
+            document.getElementById('inp-subtitle').value = appData.heroSubtitle;
+            document.getElementById('inp-song-title').value = appData.songTitle;
+            document.getElementById('inp-letter-title').value = appData.letterTitle;
+            document.getElementById('inp-letter-date').value = appData.letterDate;
+            document.getElementById('inp-letter-body').value = appData.letterBody;
+            document.getElementById('inp-letter-sign').value = appData.letterSign;
+            document.getElementById('inp-quiz-q').value = appData.quizQuestion;
+            document.getElementById('inp-quiz-a').value = appData.quizAnswer;
+            document.getElementById('inp-quiz-hint').value = appData.quizHint;
+            document.getElementById('inp-surprise-t').value = appData.surpriseTitle;
+            document.getElementById('inp-surprise-m').value = appData.surpriseMessage;
+            renderEditorPhotos();
+            renderEditorTimeline();
+        }
+
+        function updateField(key, value) {
+            appData[key] = value;
+            saveData();
+            renderAll();
+        }
+
+        // Editor: Fotos Polaroid
+        function renderEditorPhotos() {
+            const list = document.getElementById('editor-photos-list');
+            list.innerHTML = appData.photos.map((p, i) => `
+                <div class="p-3.5 rounded-2xl bg-cream border border-[#EAE0D5] space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-burgundy">Foto #${i + 1}</span>
+                        <button onclick="deletePhoto(${i})" class="text-[11px] text-rose-deep hover:underline cursor-pointer">Eliminar</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 rounded-lg overflow-hidden bg-white border border-[#E5D5C8] flex items-center justify-center shrink-0">
+                            ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover">` : `<span class="text-2xl">${p.emoji || '❤️'}</span>`}
+                        </div>
+                        <input type="file" accept="image/*" onchange="uploadPhoto(${i}, event)" class="text-[11px] w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-burgundy/90 file:text-white file:text-[10px] cursor-pointer">
+                    </div>
+                    <input type="text" value="${escapeHTML(p.title)}" placeholder="Encabezado / Título" oninput="updatePhoto(${i}, 'title', this.value)" class="w-full px-3 py-2 rounded-lg border border-[#E5D5C8] bg-white text-xs">
+                    <input type="text" value="${escapeHTML(p.date)}" placeholder="Fecha (ej. 14 Feb 2024)" oninput="updatePhoto(${i}, 'date', this.value)" class="w-full px-3 py-2 rounded-lg border border-[#E5D5C8] bg-white text-xs">
+                </div>
+            `).join('');
+        }
+        function updatePhoto(i, key, val) {
+            appData.photos[i][key] = val;
+            saveData();
+            renderAll();
+        }
+        function uploadPhoto(i, e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                // Redimensionar ligeramente para que localStorage no se llene rápido
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const max = 800;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+                    else if (h > max) { w = Math.round(w * max / h); h = max; }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    appData.photos[i].image = canvas.toDataURL('image/jpeg', 0.8);
+                    saveData();
+                    renderAll();
+                    renderEditorPhotos();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        function addPhoto() {
+            appData.photos.push({ title: 'Nuevo recuerdo', date: '2026', image: '', emoji: '📸', color: 'from-[#F9DCD6] to-[#D4A373]' });
+            saveData();
+            renderAll();
+            renderEditorPhotos();
+        }
+        function deletePhoto(i) {
+            if (appData.photos.length <= 1) return;
+            appData.photos.splice(i, 1);
+            saveData();
+            renderAll();
+            renderEditorPhotos();
+        }
+
+        // Editor: Línea del tiempo
+        function renderEditorTimeline() {
+            const list = document.getElementById('editor-timeline-list');
+            list.innerHTML = appData.timeline.map((item, i) => `
+                <div class="p-3.5 rounded-2xl bg-cream border border-[#EAE0D5] space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-burgundy">Evento #${i + 1}</span>
+                        <button onclick="deleteTimeline(${i})" class="text-[11px] text-rose-deep hover:underline cursor-pointer">Eliminar</button>
+                    </div>
+                    <input type="text" value="${escapeHTML(item.date)}" placeholder="Fecha (ej. 14 Feb 2024)" oninput="updateTimeline(${i}, 'date', this.value)" class="w-full px-3 py-2 rounded-lg border border-[#E5D5C8] bg-white text-xs">
+                    <input type="text" value="${escapeHTML(item.title)}" placeholder="Título del momento" oninput="updateTimeline(${i}, 'title', this.value)" class="w-full px-3 py-2 rounded-lg border border-[#E5D5C8] bg-white text-xs">
+                    <textarea rows="2" placeholder="Descripción..." oninput="updateTimeline(${i}, 'desc', this.value)" class="w-full px-3 py-2 rounded-lg border border-[#E5D5C8] bg-white text-xs">${escapeHTML(item.desc)}</textarea>
+                </div>
+            `).join('');
+        }
+        function updateTimeline(i, key, val) {
+            appData.timeline[i][key] = val;
+            saveData();
+            renderAll();
+        }
+        function addTimelineItem() {
+            appData.timeline.push({ date: 'Nueva fecha', title: 'Momento especial', desc: 'Describe aquí este recuerdo...' });
+            saveData();
+            renderAll();
+            renderEditorTimeline();
+        }
+        function deleteTimeline(i) {
+            if (appData.timeline.length <= 1) return;
+            appData.timeline.splice(i, 1);
+            saveData();
+            renderAll();
+            renderEditorTimeline();
+        }
+
+        // Restaurar ejemplo
+        function resetToDefault() {
+            localStorage.removeItem(STORAGE_KEY);
+            appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            saveData();
+            syncEditorInputs();
+            renderAll();
+        }
+
+        // Descargar HTML con todos los cambios incrustados
+        function downloadReadyHTML() {
+            const embeddedScript = `<script>window.__EMBEDDED_DATA__ = ${JSON.stringify(appData)};<\/script>`;
+            let html = document.documentElement.outerHTML;
+            html = html.replace('</head>', `${embeddedScript}\n</head>`);
+            const blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'regalo_especial.html';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        /* ============================================================
+           EFECTOS VISUALES E INICIALIZACIÓN
+        ============================================================= */
+        function createParticles() {
+            const container = document.getElementById('particles-container');
+            const symbols = ['♥', '✦', '·', '♡'];
+            const colors = ['#6E2634', '#D96B6B', '#D4A373'];
+            for (let i = 0; i < 14; i++) {
+                const el = document.createElement('span');
+                el.className = 'floating-particle';
+                el.textContent = symbols[i % symbols.length];
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.fontSize = (10 + Math.random() * 12) + 'px';
+                el.style.color = colors[i % colors.length];
+                el.style.animationDuration = (15 + Math.random() * 14) + 's';
+                el.style.animationDelay = (-Math.random() * 20) + 's';
+                container.appendChild(el);
+            }
+        }
+
+        function revealOnScroll() {
+            document.querySelectorAll('.reveal').forEach(el => {
+                if (el.getBoundingClientRect().top < window.innerHeight - 50) {
+                    el.classList.add('active');
+                }
+            });
+        }
+
+        window.addEventListener('load', () => {
+            createParticles();
+            renderAll();
+            setInterval(updateCounter, 1000);
+            window.addEventListener('scroll', revealOnScroll);
+
+            const audio = document.getElementById('bg-audio');
+            audio.addEventListener('timeupdate', () => {
+                if (!audio.duration) return;
+                const pct = (audio.currentTime / audio.duration) * 100;
+                document.getElementById('music-progress').style.width = pct + '%';
+                const mins = Math.floor(audio.currentTime / 60);
+                const secs = String(Math.floor(audio.currentTime % 60)).padStart(2, '0');
+                document.getElementById('music-time').textContent = `${mins}:${secs}`;
+            });
+        });
+    </script>
+</body>
+</html>
