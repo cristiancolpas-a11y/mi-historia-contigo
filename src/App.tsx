@@ -30,6 +30,7 @@ interface AppData {
   letterSign: string;
   quizQuestion: string;
   quizAnswer: string;
+  quizOptions: string[]; // si está vacío, se escribe la respuesta
   quizHint: string;
   surpriseTitle: string;
   surpriseMessage: string;
@@ -42,7 +43,7 @@ interface AppData {
 const VACIO: AppData = {
   startDate: '', names: '', heroTitle: 'Nuestra Historia', heroSubtitle: '', songTitle: '',
   letterTitle: '', letterDate: '', letterBody: '', letterSign: '',
-  quizQuestion: '', quizAnswer: '', quizHint: '', surpriseTitle: '', surpriseMessage: '',
+  quizQuestion: '', quizAnswer: '', quizOptions: [], quizHint: '', surpriseTitle: '', surpriseMessage: '',
   photos: [], timeline: [], audio: '', voice: ''
 };
 
@@ -193,7 +194,11 @@ export default function App() {
 
   const checkQuizAnswer = (e: React.FormEvent) => {
     e.preventDefault();
-    const dada = ` ${normalizar(quizInput)} `;
+    responder(quizInput);
+  };
+
+  const responder = (respuesta: string) => {
+    const dada = ` ${normalizar(respuesta)} `;
     const validas = appData.quizAnswer.split(',').map(normalizar).filter(Boolean);
     if (dada.trim() && validas.some(v => dada.includes(` ${v} `))) {
       setQuizUnlocked(true);
@@ -484,10 +489,24 @@ export default function App() {
                 <p className="text-xs uppercase tracking-[0.2em] text-[#6E2634] font-semibold mb-2">Sorpresa Final</p>
                 <h2 className="font-serif text-2xl sm:text-3xl text-[#2D2424] mb-3">Desbloquea tu regalo</h2>
                 <p className="text-sm text-[#2D2424]/75 mb-6 max-w-sm mx-auto">
-                  Responde la pregunta secreta para revelar el mensaje escondido:
+                  Responde bien la pregunta para revelar el mensaje escondido:
                 </p>
                 <div className="bg-white/85 rounded-2xl p-5 border border-[#F0DDD7]">
                   <p className="font-serif text-lg text-[#2D2424] mb-4">{appData.quizQuestion}</p>
+                  {appData.quizOptions.length > 0 ? (
+                    <div className="space-y-3">
+                      {appData.quizOptions.map(op => (
+                        <button
+                          key={op}
+                          type="button"
+                          onClick={() => responder(op)}
+                          className="w-full min-h-12 py-3 px-4 rounded-xl bg-[#FFF9F5] border border-[#E6D5C8] text-base font-medium text-[#2D2424] hover:border-[#6E2634] hover:bg-[#F4DFDF]/50 active:scale-[0.98] transition cursor-pointer"
+                        >
+                          {op}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
                   <form onSubmit={checkQuizAnswer} className="space-y-3">
                     <input
                       type="text"
@@ -503,6 +522,7 @@ export default function App() {
                       Desbloquear sorpresa ✨
                     </button>
                   </form>
+                  )}
                   {quizFeedback && <p className="text-xs text-[#B84E4E] font-medium mt-3">{quizFeedback}</p>}
                 </div>
                 <p className="text-[11px] text-[#2D2424]/50 italic mt-3">{appData.quizHint}</p>
@@ -917,6 +937,15 @@ export default function App() {
                       type="text"
                       value={appData.quizAnswer}
                       onChange={e => saveData({ ...appData, quizAnswer: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-[#FFF9F5]/50 text-sm focus:outline-none focus:border-[#6E2634]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#2D2424]/80 mb-1">Opciones, una por línea (vacío = escribir la respuesta)</label>
+                    <textarea
+                      rows={3}
+                      value={appData.quizOptions.join('\n')}
+                      onChange={e => saveData({ ...appData, quizOptions: e.target.value ? e.target.value.split('\n') : [] })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5D5C8] bg-[#FFF9F5]/50 text-sm focus:outline-none focus:border-[#6E2634]"
                     />
                   </div>
